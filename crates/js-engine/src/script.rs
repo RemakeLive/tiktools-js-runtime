@@ -98,7 +98,7 @@ impl ScriptService {
                 let result: JsValue = ctx.eval(program.as_str())?;
                 // Settle microtasks scheduled by the script before reading
                 // the result, like a host event loop would.
-                while ctx.execute_pending_job() {}
+                while crate::step_job(&ctx) {}
                 if result.is_undefined() {
                     Ok(None)
                 } else {

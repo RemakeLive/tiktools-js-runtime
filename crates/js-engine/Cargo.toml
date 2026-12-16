@@ -10,7 +10,7 @@ serde_json.workspace = true
 tiktools-js-protocol.workspace = true
 tracing = "0.1"
 libloading = "0.9.1"
-rquickjs = { version = "=0.14.0", features = ["loader", "futures", "array-buffer", "classes", "properties"] }
+rquickjs = { version = "=0.15.0", features = ["loader", "futures", "array-buffer", "classes", "properties"] }
 tiktools-plugin-api = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk.git", rev = "88363b3eaad85ac45036e93b1074e9748df134b7" }
 
 [features]
@@ -18,4 +18,4 @@ default = ["napi-vm-node-api"]
 napi-vm-node-api = []
 
 [target.'cfg(target_os = "android")'.dependencies]
-rquickjs = { version = "=0.14.0", features = ["bindgen"] }
+rquickjs = { version = "=0.15.0", features = ["bindgen"] }

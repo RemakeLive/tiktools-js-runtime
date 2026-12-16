@@ -216,9 +216,9 @@ impl QuickJsHost {
         self.reset_budget();
         self.context.with(|ctx| {
             super::native::pump(&shared);
-            while ctx.execute_pending_job() {}
+            while crate::step_job(&ctx) {}
             timers::run_due(&ctx, &timers, &name);
-            while ctx.execute_pending_job() {}
+            while crate::step_job(&ctx) {}
         });
     }
 
@@ -317,12 +317,12 @@ fn settle<'js>(
     value: Value<'js>,
 ) -> Result<Value<'js>, String> {
     let Some(promise) = value.as_promise().cloned() else {
-        while ctx.execute_pending_job() {}
+        while crate::step_job(ctx) {}
         return Ok(value);
     };
     loop {
         super::native::pump(shared);
-        while ctx.execute_pending_job() {}
+        while crate::step_job(ctx) {}
         if let Some(result) = promise.result::<Value>() {
             return result.map_err(|error| describe_error(ctx, error));
         }

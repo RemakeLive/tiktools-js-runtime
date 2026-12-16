@@ -177,7 +177,7 @@ pub(super) fn run_due<'js>(ctx: &Ctx<'js>, timers: &SharedTimers, plugin: &str) 
                 "guest timer callback failed"
             );
         }
-        while ctx.execute_pending_job() {}
+        while crate::step_job(ctx) {}
     }
     timers.borrow().next_due()
 }

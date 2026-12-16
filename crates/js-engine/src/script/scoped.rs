@@ -133,7 +133,7 @@ impl ScriptService {
                     budget
                         .check(false)
                         .map_err(|_| rquickjs::Exception::throw_message(&ctx, SCOPED_CANCELLED))?;
-                    if !ctx.execute_pending_job() {
+                    if !crate::step_job(&ctx) {
                         break;
                     }
                     jobs += 1;
@@ -202,8 +202,11 @@ fn install_scoped_console<'js>(
                                 .expect("string kind checked")
                                 .clone()
                                 .to_cstring()?;
-                            bounded_prefix(text.as_str(), SCOPED_SCRIPT_LIMITS.max_log_entry_bytes)
-                                .to_owned()
+                            bounded_prefix(
+                                text.validate()?.as_str(),
+                                SCOPED_SCRIPT_LIMITS.max_log_entry_bytes,
+                            )
+                            .to_owned()
                         }
                         Some(value) if value.is_null() => "null".into(),
                         Some(value) if value.is_undefined() => "undefined".into(),
