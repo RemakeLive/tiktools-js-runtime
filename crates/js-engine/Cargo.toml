@@ -16,3 +16,6 @@ tiktools-plugin-api = { git = "https://github.com/RemakeLive/tiktools-plugin-sdk
 [features]
 default = ["napi-vm-node-api"]
 napi-vm-node-api = []
+
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "=0.14.0", features = ["bindgen"] }

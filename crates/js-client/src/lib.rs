@@ -113,3 +113,18 @@ impl Drop for JsClient {
         HOSTS.lock().unwrap().remove(&self.id);
     }
 }
+
+#[cfg(feature = "embedded")]
+impl JsClient {
+    pub fn new(host: Host) -> Result<Self, String> {
+        static BACKEND: std::sync::OnceLock<Result<Arc<FfiBackend>, String>> =
+            std::sync::OnceLock::new();
+        let backend = BACKEND
+            .get_or_init(|| embedded::load().map(Arc::new))
+            .clone()?;
+        Ok(Self::with_backend(backend, host))
+    }
+}
+
+#[cfg(feature = "embedded")]
+mod embedded;

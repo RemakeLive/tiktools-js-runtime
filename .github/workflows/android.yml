@@ -1,0 +1,28 @@
+name: Android ARM64 library
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal --target aarch64-linux-android
+      - name: Build portable JS runtime with Android NDK
+        run: |
+          tools="$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          export CC_aarch64_linux_android="$tools/bin/aarch64-linux-android24-clang"
+          export AR_aarch64_linux_android="$tools/bin/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
+          export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--sysroot=$tools/sysroot --target=aarch64-linux-android24"
+          cargo +1.100.1 build --locked --release --target aarch64-linux-android -p tiktools-js-ffi
+          "$tools/bin/llvm-readelf" --dyn-syms --wide target/aarch64-linux-android/release/libtiktools_js.so | grep tiktools_js_dispatch_v1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aarch64-linux-android
+          path: target/aarch64-linux-android/release/libtiktools_js.so
+          if-no-files-found: error

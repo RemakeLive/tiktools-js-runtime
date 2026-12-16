@@ -14,3 +14,7 @@ tempfile = "3"
 
 [features]
 embedded = []
+
+[build-dependencies]
+minisign-verify = "0.3.2"
+sha2 = "0.11"
