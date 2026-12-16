@@ -42,3 +42,27 @@ fn pinned_image_runs_both_consumers() {
     );
     vm.request(Request::Destroy).unwrap();
 }
+
+#[test]
+#[cfg(windows)]
+fn repairs_a_truncated_dll_before_loading() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root
+        .path()
+        .join("TikTools")
+        .join("js-runtime")
+        .join(env!("TIKTOOLS_JS_DIGEST"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("tiktools_js.dll");
+    std::fs::write(&path, b"truncated").unwrap();
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "pinned_image_runs_both_consumers"])
+        .env("LOCALAPPDATA", root.path())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(
+        std::fs::read(path).unwrap(),
+        include_bytes!(concat!(env!("OUT_DIR"), "/runtime.bin")).as_slice()
+    );
+}

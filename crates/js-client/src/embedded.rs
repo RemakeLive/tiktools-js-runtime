@@ -48,18 +48,30 @@ fn open() -> io::Result<FfiBackend> {
         .join(env!("TIKTOOLS_JS_DIGEST"));
     fs::create_dir_all(&dir)?;
     let path = dir.join("tiktools_js.dll");
-    if !path.try_exists()? {
+    let matches_image = || -> io::Result<bool> {
+        let file = match fs::symlink_metadata(&path) {
+            Ok(file) => file,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(false),
+            Err(err) => return Err(err),
+        };
+        if !file.is_file() {
+            return Err(io::Error::other("unexpected JS DLL file type"));
+        }
+        Ok(file.len() == IMAGE.len() as u64 && fs::read(&path)? == IMAGE)
+    };
+    if !matches_image()? {
         let mut staging = tempfile::NamedTempFile::new_in(&dir)?;
         staging.write_all(IMAGE)?;
-        if let Err(err) = staging.persist_noclobber(&path) {
-            if err.error.kind() != io::ErrorKind::AlreadyExists {
+        // Replace stale bytes atomically. A concurrent process may already
+        // have repaired and locked the correct DLL.
+        if let Err(err) = staging.persist(&path) {
+            if !matches_image()? {
                 return Err(err.error);
             }
         }
-    }
-    let file = fs::symlink_metadata(&path)?;
-    if !file.is_file() || file.len() != IMAGE.len() as u64 || fs::read(&path)? != IMAGE {
-        return Err(io::Error::other("JS DLL differs from embedded image"));
+        if !matches_image()? {
+            return Err(io::Error::other("JS DLL differs from embedded image"));
+        }
     }
     // SAFETY: the cached DLL matches the signed embedded bytes.
     unsafe { FfiBackend::load(&path) }.map_err(io::Error::other)
