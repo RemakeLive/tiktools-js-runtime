@@ -1,0 +1,11 @@
+[package]
+name = "tiktools-js-abi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+serde.workspace = true
+tiktools-js-protocol.workspace = true

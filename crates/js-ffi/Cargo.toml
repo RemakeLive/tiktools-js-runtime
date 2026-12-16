@@ -1,0 +1,16 @@
+[package]
+name = "tiktools-js-ffi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+tiktools-js-abi = { path = "../js-abi" }
+serde_json.workspace = true
+tiktools-js-protocol.workspace = true
+tiktools-js-engine = { path = "../js-engine" }
+
+[lib]
+name = "tiktools_js"
+crate-type = ["cdylib"]
