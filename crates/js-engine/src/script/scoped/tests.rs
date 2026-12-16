@@ -111,3 +111,13 @@ fn captured_console_entries_count_toward_final_result_structure() {
     assert!(validate_structure(&value).is_ok());
     assert!(finish_result(value, &["extra-log".into()]).is_err());
 }
+
+#[test]
+fn scoped_job_limit_counts_individual_promise_callbacks() {
+    let source = |count| {
+        format!("let n=0;function tick(){{if(++n<{count})Promise.resolve().then(tick)}}Promise.resolve().then(tick);return {{ok:true}};")
+    };
+    let limit = SCOPED_SCRIPT_LIMITS.max_pending_jobs;
+    assert!(run(&source(limit)).is_ok());
+    assert_eq!(run(&source(limit + 1)).unwrap_err(), SCOPED_BUDGET);
+}

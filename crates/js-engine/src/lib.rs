@@ -61,3 +61,21 @@ pub fn execute(id: u64, request: Request, host: Host) -> Reply {
         }),
     }
 }
+
+// rquickjs 0.15 only exposes whole-queue draining. Step once to keep scoped
+// job accounting, cancellation probes and the existing timer ordering.
+fn step_job(ctx: &rquickjs::Ctx<'_>) -> bool {
+    use rquickjs::qjs;
+    let mut owner = std::ptr::null_mut();
+    // SAFETY: Ctx holds the live runtime lock. QuickJS reports the context
+    // owning a failed job. Take and free its pending exception exactly once
+    // so it cannot leak into a later call, as in the 0.14 job loop.
+    unsafe {
+        let result =
+            qjs::JS_ExecutePendingJob(qjs::JS_GetRuntime(ctx.as_raw().as_ptr()), &mut owner);
+        if result < 0 && !owner.is_null() {
+            qjs::JS_FreeValue(owner, qjs::JS_GetException(owner));
+        }
+        result != 0
+    }
+}
