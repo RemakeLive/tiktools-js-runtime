@@ -43,3 +43,8 @@ jobs:
           name: ${{ matrix.target }}
           path: target/release/${{ matrix.file }}
           if-no-files-found: error
+      - name: Check the signed consumer from a cold cache
+        if: hashFiles('crates/js-client/runtimes.lock') != ''
+        run: cargo test --locked --release -p tiktools-js-client --features embedded --test embedded --test transport
+        env:
+          TIKTOOLS_JS_CACHE_DIR: ${{ runner.temp }}/js-cache

@@ -1,0 +1,6 @@
+v0.1.0
+aarch64-apple-darwin aarch64-apple-darwin-libtiktools_js.dylib 3ddbd8e0d256b98d4c659c1f2750024f3901fac29daecdd137d15553c44a729a
+aarch64-linux-android aarch64-linux-android-libtiktools_js.so 770502432517ce4ddc3598652ded950f63ef8cc65fe57e3cb160b537dfbe16fd
+aarch64-unknown-linux-gnu aarch64-unknown-linux-gnu-libtiktools_js.so dbc4cb7573e5b24da1f4f7a839a39d3bf600c4fae7121c18f2a8d4581c814d7d
+x86_64-pc-windows-msvc x86_64-pc-windows-msvc-tiktools_js.dll 50d8e34edb6d85ec1900de7f332182aea833989fdea2675f229bf35d5731ef85
+x86_64-unknown-linux-gnu x86_64-unknown-linux-gnu-libtiktools_js.so fceb66c6da3984577bc0ee0f714078c88843444765e066fdd946a05459ba97d0

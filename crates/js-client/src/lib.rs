@@ -115,13 +115,32 @@ impl Drop for JsClient {
 }
 
 #[cfg(feature = "embedded")]
+static BACKEND: Mutex<Option<Arc<dyn JsRuntime>>> = Mutex::new(None);
+
+#[cfg(feature = "embedded")]
 impl JsClient {
+    /// Select the transport once at host startup. All subsequent plugin and
+    /// script clients share it. Existing instances cannot be hot-swapped.
+    pub fn install_backend(backend: Arc<dyn JsRuntime>) -> Result<(), String> {
+        let mut slot = BACKEND.lock().map_err(|_| "JS initialization failed")?;
+        if slot.is_some() {
+            return Err("JS backend already initialized".into());
+        }
+        *slot = Some(backend);
+        Ok(())
+    }
+
     pub fn new(host: Host) -> Result<Self, String> {
-        static BACKEND: std::sync::OnceLock<Result<Arc<FfiBackend>, String>> =
-            std::sync::OnceLock::new();
-        let backend = BACKEND
-            .get_or_init(|| embedded::load().map(Arc::new))
-            .clone()?;
+        let mut slot = BACKEND.lock().map_err(|_| "JS initialization failed")?;
+        let backend = match slot.as_ref() {
+            Some(value) => value.clone(),
+            None => {
+                let value: Arc<dyn JsRuntime> = Arc::new(embedded::load()?);
+                *slot = Some(value.clone());
+                value
+            }
+        };
+        drop(slot);
         Ok(Self::with_backend(backend, host))
     }
 }

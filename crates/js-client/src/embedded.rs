@@ -65,6 +65,6 @@ fn open() -> io::Result<FfiBackend> {
     unsafe { FfiBackend::load(&path) }.map_err(io::Error::other)
 }
 
-pub(super) fn load() -> Result<FfiBackend> {
+pub(super) fn load() -> Result<FfiBackend, String> {
     open().map_err(|err| err.to_string())
 }
