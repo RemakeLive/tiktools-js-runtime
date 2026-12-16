@@ -18,6 +18,7 @@ jobs:
           - {os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, file: libtiktools_js.so}
           - {os: windows-latest, target: x86_64-pc-windows-msvc, file: tiktools_js.dll}
           - {os: macos-26, target: aarch64-apple-darwin, file: libtiktools_js.dylib}
+          - {os: macos-15-intel, target: x86_64-apple-darwin, file: libtiktools_js.dylib}
           - {os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, file: libtiktools_js.so}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -44,7 +45,7 @@ jobs:
           path: target/release/${{ matrix.file }}
           if-no-files-found: error
       - name: Check the signed consumer from a cold cache
-        if: hashFiles('crates/js-client/runtimes.lock') != ''
+        if: hashFiles('crates/js-client/runtimes.lock') != '' && matrix.target != 'x86_64-apple-darwin' # Bootstrap the first Intel asset (TikTools-app#215).
         run: cargo test --locked --release -p tiktools-js-client --features embedded --test embedded --test transport
         env:
           TIKTOOLS_JS_CACHE_DIR: ${{ runner.temp }}/js-cache
