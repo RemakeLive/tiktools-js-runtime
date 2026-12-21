@@ -710,6 +710,7 @@ version = "0.1.0"
 dependencies = [
  "libloading 0.9.1",
  "rquickjs",
+ "serde",
  "serde_json",
  "tiktools-js-protocol",
  "tiktools-plugin-api",
