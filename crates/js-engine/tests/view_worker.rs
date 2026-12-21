@@ -1,10 +1,16 @@
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+const DEADLINE: Duration = Duration::from_secs(10);
 
 struct Worker {
-    child: Child,
-    input: ChildStdin,
+    child: Arc<Mutex<Child>>,
+    input: Option<ChildStdin>,
+    watchdog: Option<(mpsc::Sender<()>, JoinHandle<()>)>,
     output: BufReader<ChildStdout>,
 }
 
@@ -18,9 +24,20 @@ impl Worker {
             .unwrap();
         let input = child.stdin.take().unwrap();
         let output = BufReader::new(child.stdout.take().unwrap());
+        // Bound pipe reads/writes as well as process shutdown without a
+        // platform-specific timeout command. Killing the worker closes its pipes.
+        let child = Arc::new(Mutex::new(child));
+        let watched_child = Arc::clone(&child);
+        let (stop, deadline) = mpsc::channel();
+        let watchdog = thread::spawn(move || {
+            if deadline.recv_timeout(DEADLINE).is_err() {
+                let _ = watched_child.lock().unwrap().kill();
+            }
+        });
         let mut worker = Self {
             child,
-            input,
+            input: Some(input),
+            watchdog: Some((stop, watchdog)),
             output,
         };
         assert_eq!(worker.read(), json!({"type":"ready","version":1}));
@@ -29,20 +46,44 @@ impl Worker {
 
     fn read(&mut self) -> Value {
         let mut line = String::new();
-        self.output.read_line(&mut line).unwrap();
+        assert_ne!(
+            self.output.read_line(&mut line).unwrap(),
+            0,
+            "worker exited or timed out before sending a reply",
+        );
         serde_json::from_str(&line).unwrap()
     }
 
     fn call(&mut self, request: Value) -> Value {
-        writeln!(self.input, "{request}").unwrap();
+        self.call_raw(&request.to_string())
+    }
+
+    fn call_raw(&mut self, request: &str) -> Value {
+        writeln!(self.input.as_mut().unwrap(), "{request}").unwrap();
         self.read()
+    }
+
+    fn wait(&mut self) -> ExitStatus {
+        let deadline = Instant::now() + DEADLINE;
+        loop {
+            if let Some(status) = self.child.lock().unwrap().try_wait().unwrap() {
+                return status;
+            }
+            assert!(Instant::now() < deadline, "worker did not exit");
+            thread::sleep(Duration::from_millis(5));
+        }
     }
 }
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Some((stop, watchdog)) = self.watchdog.take() {
+            let _ = stop.send(());
+            let _ = watchdog.join();
+        }
+        let mut child = self.child.lock().unwrap();
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }
 
@@ -63,7 +104,7 @@ fn state_stays_in_its_own_worker() {
         first.call(json!({"type":"close"})),
         json!({"type":"closed"})
     );
-    assert!(first.child.wait().unwrap().success());
+    assert!(first.wait().success());
 }
 
 #[test]
@@ -74,7 +115,7 @@ fn rejects_unsupported_protocol_and_out_of_order_events() {
     ] {
         let mut worker = Worker::new();
         assert_eq!(worker.call(request)["type"], "error");
-        assert!(!worker.child.wait().unwrap().success());
+        assert_eq!(worker.wait().code(), Some(1));
     }
 }
 
@@ -85,12 +126,45 @@ fn rejects_oversized_input_and_limits_runtime() {
         worker.call(json!({"type":"init","version":1,"source":"x".repeat(1024 * 1024)}))["type"],
         "error"
     );
-    assert!(!worker.child.wait().unwrap().success());
+    assert_eq!(worker.wait().code(), Some(1));
     let mut worker = Worker::new();
     assert_eq!(
         worker.call(json!({"type":"init","version":1,"source":"() => { while (true) {} }"}))
             ["type"],
         "error"
     );
-    assert!(!worker.child.wait().unwrap().success());
+    assert_eq!(worker.wait().code(), Some(1));
+}
+
+#[test]
+fn shuts_down_cleanly_on_close_or_input_eof() {
+    for close in [true, false] {
+        let mut worker = Worker::new();
+        assert_eq!(
+            worker.call(json!({"type":"init","version":1,"source":"() => null"})),
+            json!({"type":"view","value":null}),
+        );
+        if close {
+            assert_eq!(
+                worker.call(json!({"type":"close"})),
+                json!({"type":"closed"})
+            );
+        } else {
+            drop(worker.input.take());
+        }
+        assert!(worker.wait().success());
+        assert_eq!(worker.output.read_line(&mut String::new()).unwrap(), 0);
+    }
+}
+
+#[test]
+fn rejects_malformed_json_and_invalid_command_envelopes() {
+    for request in ["{", r#"{"type":"init","version":1}"#] {
+        let mut worker = Worker::new();
+        assert_eq!(
+            worker.call_raw(request),
+            json!({"type":"error","message":"invalid view request"}),
+        );
+        assert_eq!(worker.wait().code(), Some(1));
+    }
 }
