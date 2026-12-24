@@ -56,9 +56,49 @@ pub(super) fn read_package_json(path: &Path) -> Option<serde_json::Value> {
     serde_json::from_slice(&bytes).ok()
 }
 
-pub(super) fn file_url(path: &Path) -> String {
+#[cfg(unix)]
+fn path_bytes(path: &Path) -> Vec<u8> {
+    use std::os::unix::ffi::OsStrExt;
+    path.as_os_str().as_bytes().to_vec()
+}
+
+#[cfg(not(unix))]
+fn path_bytes(path: &Path) -> Vec<u8> {
+    path.to_string_lossy().as_bytes().to_vec()
+}
+
+#[cfg(unix)]
+fn path_from_bytes(bytes: Vec<u8>) -> PathBuf {
+    use std::os::unix::ffi::OsStrExt;
+    PathBuf::from(std::ffi::OsStr::from_bytes(&bytes))
+}
+
+#[cfg(not(unix))]
+fn path_from_bytes(bytes: Vec<u8>) -> PathBuf {
+    PathBuf::from(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Lossy display form of a path handed to guest code, interned so handing
+/// the same string back to the host recovers the original bytes. Ordinary
+/// UTF-8 paths are unaffected because their display form is already exact.
+pub(super) fn intern_lossy(shared: &HostShared, path: &Path) -> String {
+    let lossy = path.to_string_lossy().into_owned();
+    shared
+        .lossy_paths
+        .borrow_mut()
+        .insert(lossy.clone(), path.to_owned());
+    lossy
+}
+
+/// Original byte-exact path behind an interned lossy string, when the value
+/// is one the host previously handed out.
+pub(super) fn lookup_lossy(shared: &HostShared, value: &str) -> Option<PathBuf> {
+    shared.lossy_paths.borrow().get(value).cloned()
+}
+
+pub(crate) fn file_url(path: &Path) -> String {
     let mut url = String::from("file://");
-    for byte in path.to_string_lossy().bytes() {
+    for byte in path_bytes(path) {
         match byte {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' | b':' => {
                 url.push(byte as char);
@@ -90,11 +130,11 @@ pub(super) fn path_from_url_or_path(value: &str) -> PathBuf {
         out.push(bytes[index]);
         index += 1;
     }
-    PathBuf::from(String::from_utf8_lossy(&out).into_owned())
+    path_from_bytes(out)
 }
 
 pub(super) fn base_dir_of(shared: &HostShared, base: &str) -> PathBuf {
-    let path = Path::new(base);
+    let path = path_from_url_or_path(base);
     if path.is_absolute() {
         path.parent()
             .map_or_else(|| shared.root.clone(), Path::to_owned)

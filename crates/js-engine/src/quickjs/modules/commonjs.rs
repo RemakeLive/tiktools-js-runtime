@@ -1,8 +1,8 @@
 //! CommonJS execution, partial-export cycles, require and allowlisted native aliases.
 use super::{
-    events_object, is_esm_file, node_module_object, read_source, resolve_specifier, Ctx, Exception,
-    Function, HostShared, Mode, Object, Path, PathBuf, Persistent, Rc, Resolved, Value,
-    EVENTS_CAPABILITY,
+    events_object, intern_lossy, is_esm_file, node_module_object, read_source, resolve_specifier,
+    Ctx, Exception, Function, HostShared, Mode, Object, Path, PathBuf, Persistent, Rc, Resolved,
+    Value, EVENTS_CAPABILITY,
 };
 
 pub(super) fn run_commonjs<'js>(
@@ -17,8 +17,8 @@ pub(super) fn run_commonjs<'js>(
     let module = Object::new(ctx.clone())?;
     let exports = Object::new(ctx.clone())?;
     module.set("exports", exports.clone())?;
-    module.set("id", path.to_string_lossy().into_owned())?;
-    module.set("filename", path.to_string_lossy().into_owned())?;
+    module.set("id", intern_lossy(shared, path))?;
+    module.set("filename", intern_lossy(shared, path))?;
     // Registered before execution so require cycles see the partial exports.
     shared
         .modules
@@ -35,8 +35,8 @@ pub(super) fn run_commonjs<'js>(
         exports,
         require,
         module.clone(),
-        path.to_string_lossy().into_owned(),
-        dir.to_string_lossy().into_owned(),
+        intern_lossy(shared, path),
+        intern_lossy(shared, &dir),
     ));
     if let Err(error) = result {
         shared.modules.borrow_mut().remove(path);

@@ -1,7 +1,8 @@
 //! Capability-bound events and the restricted node:module interface.
 use super::{
-    make_require, path_from_url_or_path, shared_of, Arc, Ctx, Declarations, Exception, Exports,
-    Function, HostShared, ModuleDef, Object, Opt, Path, Rc, Value, EVENTS_CAPABILITY,
+    lookup_lossy, make_require, path_from_url_or_path, shared_of, Arc, Ctx, Declarations,
+    Exception, Exports, Function, HostShared, ModuleDef, Object, Opt, Path, Rc, Value,
+    EVENTS_CAPABILITY,
 };
 
 pub(super) struct EventsModule;
@@ -67,7 +68,7 @@ pub(super) fn node_module_object<'js>(
     object.set(
         "createRequire",
         Function::new(ctx.clone(), move |ctx: Ctx<'js>, from: String| {
-            let path = path_from_url_or_path(&from);
+            let path = lookup_lossy(&shared, &from).unwrap_or_else(|| path_from_url_or_path(&from));
             let dir = if path.is_dir() {
                 path
             } else {

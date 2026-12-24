@@ -191,7 +191,10 @@ pub(crate) fn load_addon<'js>(
         )));
     }
 
-    let url = CString::new(format!("file://{}", path.display())).unwrap_or_default();
+    // The module URL handed to `node_api_get_module_file_name` percent-encodes
+    // the path bytes like every other host file URL, so addons in non-UTF8
+    // directories are identified by a URL that roundtrips to the real file.
+    let url = CString::new(super::modules::file_url(path)).unwrap_or_default();
     let env_ptr = Env::new(ctx.as_raw().as_ptr(), external_class, events, url);
     if let Some(state) = shared.native.borrow_mut().as_mut() {
         state.envs.push(env_ptr);
