@@ -494,7 +494,9 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
-    #[cfg(unix)]
+    // APFS rejects invalid UTF-8 in file names outright, so the byte-preservation
+    // contract this exercises can only be observed where the filesystem allows it.
+    #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
     fn create_require_accepts_filename_handoffs_from_non_utf8_directories() {
         use std::os::unix::ffi::OsStrExt;
