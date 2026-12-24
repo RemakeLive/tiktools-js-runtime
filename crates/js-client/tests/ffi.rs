@@ -54,6 +54,8 @@ fn real_library_roundtrip() {
         json!({"ok":true})
     );
     let dir = tempfile::tempdir().unwrap();
+    // APFS rejects invalid UTF-8 filenames; Linux is the supported fixture
+    // platform for byte-oriented plugin directories.
     #[cfg(target_os = "linux")]
     let plugin_dir = {
         use std::os::unix::ffi::OsStrExt;
