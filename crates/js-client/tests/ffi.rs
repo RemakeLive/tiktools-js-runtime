@@ -54,7 +54,7 @@ fn real_library_roundtrip() {
         json!({"ok":true})
     );
     let dir = tempfile::tempdir().unwrap();
-    #[cfg(unix)]
+    #[cfg(target_os = "linux")]
     let plugin_dir = {
         use std::os::unix::ffi::OsStrExt;
         let mut bytes = dir.path().as_os_str().as_bytes().to_vec();
@@ -63,7 +63,7 @@ fn real_library_roundtrip() {
         std::fs::create_dir(&path).unwrap();
         path
     };
-    #[cfg(not(unix))]
+    #[cfg(not(target_os = "linux"))]
     let plugin_dir = dir.path().to_owned();
     std::fs::write(plugin_dir.join("dep.js"), "export const value = 0;").unwrap();
     std::fs::write(
