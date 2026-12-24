@@ -1,6 +1,6 @@
 //! Deny-by-default guest specifiers and QuickJS resolver integration.
 use super::{
-    base_dir_of, contained, resolve_package, resolve_path, Ctx, Exception, HostShared,
+    base_dir_of, contained, file_url, resolve_package, resolve_path, Ctx, Exception, HostShared,
     ImportAttributes, Mode, Path, PathBuf, PluginResolver, Resolved, Resolver, EVENTS_CAPABILITY,
     NATIVE_ALIAS_PREFIX, NODE_MODULE,
 };
@@ -62,7 +62,7 @@ impl Resolver for PluginResolver {
     ) -> rquickjs::Result<String> {
         let from = base_dir_of(&self.0, base);
         match resolve_specifier(&self.0, &from, name, Mode::Import) {
-            Ok(Resolved::File(path)) => Ok(path.to_string_lossy().into_owned()),
+            Ok(Resolved::File(path)) => Ok(file_url(&path)),
             Ok(Resolved::Builtin(name)) => Ok(name.to_owned()),
             Ok(Resolved::Alias(alias)) => Ok(format!("{NATIVE_ALIAS_PREFIX}{alias}")),
             Err(message) => Err(Exception::throw_message(ctx, &message)),

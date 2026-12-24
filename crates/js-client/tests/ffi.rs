@@ -54,18 +54,31 @@ fn real_library_roundtrip() {
         json!({"ok":true})
     );
     let dir = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    let plugin_dir = {
+        use std::os::unix::ffi::OsStrExt;
+        let mut bytes = dir.path().as_os_str().as_bytes().to_vec();
+        bytes.extend_from_slice(b"/plugin-\xff");
+        let path = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&bytes));
+        std::fs::create_dir(&path).unwrap();
+        path
+    };
+    #[cfg(not(unix))]
+    let plugin_dir = dir.path().to_owned();
+    std::fs::write(plugin_dir.join("dep.js"), "export const value = 0;").unwrap();
     std::fs::write(
-        dir.path().join("index.js"),
+        plugin_dir.join("index.js"),
         r#"import {emit} from "tiktools:events";
+import {value} from "./dep.js";
  let n=0;
- export default { async call(){ emit({type:'test'}); return ++n; } };"#,
+ export default { async call(){ emit({type:'test'}); return ++n + value; } };"#,
     )
     .unwrap();
     client
         .request(Request::Create(Plugin {
             name: "demo".into(),
             version: "1.0.0".into(),
-            directory: dir.path().to_owned(),
+            directory: plugin_dir,
             entry: "index.js".into(),
             aliases: Default::default(),
             events: true,

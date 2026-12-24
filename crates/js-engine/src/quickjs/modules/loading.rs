@@ -1,8 +1,9 @@
 //! QuickJS module declarations and synthetic interop selection.
 use super::{
-    file_url, is_esm_file, load_alias, read_source, run_commonjs, Ctx, EventsModule, Exception,
-    HostShared, ImportAttributes, Loader, Module, NodeModuleModule, Path, PathBuf, Persistent,
-    PluginLoader, Rc, WrappedModule, EVENTS_CAPABILITY, NATIVE_ALIAS_PREFIX, NODE_MODULE,
+    file_url, is_esm_file, load_alias, path_from_url_or_path, read_source, run_commonjs, Ctx,
+    EventsModule, Exception, HostShared, ImportAttributes, Loader, Module, NodeModuleModule, Path,
+    Persistent, PluginLoader, Rc, WrappedModule, EVENTS_CAPABILITY, NATIVE_ALIAS_PREFIX,
+    NODE_MODULE,
 };
 
 /// Declares the plugin's entry module (ES module or CommonJS).
@@ -11,7 +12,7 @@ pub(crate) fn declare_entry<'js>(
     shared: &Rc<HostShared>,
     entry: &Path,
 ) -> rquickjs::Result<Module<'js, rquickjs::module::Declared>> {
-    declare_file(ctx, shared, entry, &entry.to_string_lossy())
+    declare_file(ctx, shared, entry, &file_url(entry))
 }
 
 fn declare_file<'js>(
@@ -83,7 +84,7 @@ impl Loader for PluginLoader {
                 .insert(name.to_owned(), Persistent::save(ctx, exports));
             return Module::declare_def::<WrappedModule, _>(ctx.clone(), name);
         }
-        let path = PathBuf::from(name);
+        let path = path_from_url_or_path(name);
         declare_file(ctx, shared, &path, name)
     }
 }

@@ -120,3 +120,15 @@ fn package_names_split_with_scopes() {
     assert_eq!(split_package("@s/a"), ("@s/a", ""));
     assert_eq!(split_package("@s/a/b"), ("@s/a", "b"));
 }
+
+#[cfg(unix)]
+#[test]
+fn file_urls_roundtrip_non_utf8_unix_paths() {
+    use std::os::unix::ffi::OsStrExt;
+    let path = PathBuf::from(std::ffi::OsStr::from_bytes(
+        b"/tmp/tiktools-\xff/module with space.js",
+    ));
+    let url = file_url(&path);
+    assert!(url.contains("%FF"), "{url}");
+    assert_eq!(path_from_url_or_path(&url), path);
+}
