@@ -1,9 +1,9 @@
 //! QuickJS module declarations and synthetic interop selection.
 use super::{
-    file_url, is_esm_file, load_alias, path_from_url_or_path, read_source, run_commonjs, Ctx,
-    EventsModule, Exception, HostShared, ImportAttributes, Loader, Module, NodeModuleModule, Path,
-    Persistent, PluginLoader, Rc, WrappedModule, EVENTS_CAPABILITY, NATIVE_ALIAS_PREFIX,
-    NODE_MODULE,
+    file_url, intern_lossy, is_esm_file, load_alias, path_from_url_or_path, read_source,
+    run_commonjs, Ctx, EventsModule, Exception, HostShared, ImportAttributes, Loader, Module,
+    NodeModuleModule, Path, Persistent, PluginLoader, Rc, WrappedModule, EVENTS_CAPABILITY,
+    NATIVE_ALIAS_PREFIX, NODE_MODULE,
 };
 
 /// Declares the plugin's entry module (ES module or CommonJS).
@@ -47,10 +47,10 @@ fn declare_file<'js>(
         let module = Module::declare(ctx.clone(), name, source)?;
         let meta = module.meta()?;
         meta.set("url", file_url(path))?;
-        meta.set("filename", path.to_string_lossy().into_owned())?;
+        meta.set("filename", intern_lossy(shared, path))?;
         meta.set(
             "dirname",
-            path.parent().map(|dir| dir.to_string_lossy().into_owned()),
+            path.parent().map(|dir| intern_lossy(shared, dir)),
         )?;
         Ok(module)
     } else {

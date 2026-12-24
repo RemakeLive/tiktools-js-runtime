@@ -78,7 +78,25 @@ fn path_from_bytes(bytes: Vec<u8>) -> PathBuf {
     PathBuf::from(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-pub(super) fn file_url(path: &Path) -> String {
+/// Lossy display form of a path handed to guest code, interned so handing
+/// the same string back to the host recovers the original bytes. Ordinary
+/// UTF-8 paths are unaffected because their display form is already exact.
+pub(super) fn intern_lossy(shared: &HostShared, path: &Path) -> String {
+    let lossy = path.to_string_lossy().into_owned();
+    shared
+        .lossy_paths
+        .borrow_mut()
+        .insert(lossy.clone(), path.to_owned());
+    lossy
+}
+
+/// Original byte-exact path behind an interned lossy string, when the value
+/// is one the host previously handed out.
+pub(super) fn lookup_lossy(shared: &HostShared, value: &str) -> Option<PathBuf> {
+    shared.lossy_paths.borrow().get(value).cloned()
+}
+
+pub(crate) fn file_url(path: &Path) -> String {
     let mut url = String::from("file://");
     for byte in path_bytes(path) {
         match byte {

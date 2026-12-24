@@ -493,4 +493,55 @@ mod tests {
         host.unload().unwrap();
         std::fs::remove_dir_all(dir).ok();
     }
+
+    #[cfg(unix)]
+    #[test]
+    fn create_require_accepts_filename_handoffs_from_non_utf8_directories() {
+        use std::os::unix::ffi::OsStrExt;
+        let base = std::env::temp_dir();
+        let mut bytes = base.as_os_str().as_bytes().to_vec();
+        bytes.extend_from_slice(format!("/tiktools-nonutf8-{}-", std::process::id()).as_bytes());
+        bytes.push(0xff);
+        let dir = std::path::PathBuf::from(std::ffi::OsStr::from_bytes(&bytes));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("index.js"),
+            r#"import { createRequire } from "module";
+export default {
+  call() {
+    const fromFilename = createRequire(import.meta.filename);
+    const fromUrl = createRequire(import.meta.url);
+    return {
+      filename: fromFilename("./dep.cjs"),
+      url: fromUrl("./dep.cjs"),
+    };
+  },
+};
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("dep.cjs"),
+            "module.exports = 41 + 1;
+",
+        )
+        .unwrap();
+        let mut host = QuickJsHost::load(HostConfig {
+            name: "nonutf8".to_owned(),
+            version: "1.0.0".to_owned(),
+            directory: dir.clone(),
+            entry: "index.js".to_owned(),
+            aliases: Default::default(),
+            events: None,
+            messages: Arc::new(|_| Ok(serde_json::Value::Null)),
+            wake: Arc::new(|| {}),
+        })
+        .unwrap();
+        let result = host
+            .call(&serde_json::json!({"type": "poll"}), &serde_json::json!({}))
+            .unwrap();
+        assert_eq!(result, serde_json::json!({"filename": 42, "url": 42}));
+        host.unload().unwrap();
+        std::fs::remove_dir_all(dir).ok();
+    }
 }

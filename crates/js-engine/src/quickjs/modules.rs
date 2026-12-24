@@ -24,9 +24,10 @@ pub(crate) use loading::declare_entry;
 use packages::resolve_package;
 #[cfg(test)]
 use packages::split_package;
+pub(crate) use paths::file_url;
 use paths::{
-    base_dir_of, contained, file_url, path_from_url_or_path, read_package_json, resolve_directory,
-    resolve_path,
+    base_dir_of, contained, intern_lossy, lookup_lossy, path_from_url_or_path, read_package_json,
+    resolve_directory, resolve_path,
 };
 pub(crate) use resolution::resolve_specifier;
 #[cfg(test)]
@@ -76,6 +77,11 @@ pub(crate) struct HostShared {
     wrapped: RefCell<HashMap<String, Persistent<Value<'static>>>>,
     /// Loaded native addons by canonical path.
     pub(crate) addons: RefCell<HashMap<PathBuf, Persistent<Value<'static>>>>,
+    /// Byte-exact paths behind every lossy filename or directory string the
+    /// host hands to guest code, so handing the string back (for example to
+    /// `createRequire`) recovers the original bytes instead of the
+    /// replacement-character form.
+    pub(crate) lossy_paths: RefCell<HashMap<String, PathBuf>>,
     #[cfg_attr(not(node_api_host), allow(dead_code))]
     pub(crate) wake: super::runtime::WakeNotifier,
     #[cfg_attr(not(node_api_host), allow(dead_code))]
@@ -98,6 +104,7 @@ impl HostShared {
             modules: RefCell::default(),
             wrapped: RefCell::default(),
             addons: RefCell::default(),
+            lossy_paths: RefCell::default(),
             wake,
             native: RefCell::default(),
         })
